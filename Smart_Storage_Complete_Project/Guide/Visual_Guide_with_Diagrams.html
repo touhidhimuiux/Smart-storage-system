@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Storage build guide</title>
+<meta name="claude:search" content="A step-by-step visual build guide for an STM32 Blue Pill smart storage project, using STM32CubeMX, Keil uVision 5 and ST-Link Utility. It has drawn diagrams of the toolchain, breadboard wiring, CubeMX pin setup, Keil project window and ST-Link connection, with numbered steps along a metro-style line. Also covers file placement, test order and troubleshooting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#121418,#e9ecf1);--mute:light-dark(#5a606b,#9aa3b0);--line:light-dark(#e3e6eb,#262c35);--soft:light-dark(#f4f6f9,#161b22);--red:#e6261f;--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#00a05a,#2fc27f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em}h1{font-weight:800;font-size:clamp(32px,5vw,50px)}h2{font-weight:800;font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px;font-weight:800;margin-top:1.4em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}section{padding:56px 0;border-top:1px solid var(--line)}
+p,li{max-width:72ch}code,kbd{font:600 .9em ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}figure{margin:24px 0}figcaption{color:var(--mute);font-size:14.5px;margin-top:8px}svg{display:block;width:100%;height:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:800}
+.note{border-left:5px solid var(--red);padding:10px 16px;background:var(--soft);margin:18px 0;max-width:80ch}.note.b{border-color:var(--blue)}
+html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{padding:40px 0 28px}
+header p{font-size:18px;color:var(--mute)}
+.hero text{font-family:Figtree,sans-serif}
+</style>
+<header class="wrap">
+  <h1>Build the Smart Storage system with CubeMX, Keil and ST-Link</h1>
+  <p>Three programs, one Blue Pill. CubeMX sets up the pins and makes a Keil project, Keil compiles your code into a <code>.hex</code> file, and the ST-Link puts that file onto the chip. Follow the line from left to right.</p>
+  <figure class="hero">
+    <svg viewBox="0 0 1200 300" role="img" aria-label="Toolchain: CubeMX generates a Keil project, Keil builds a hex file, ST-Link Utility flashes it to the Blue Pill through an ST-Link V2.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <path d="M90 130 H1110" stroke="var(--blue)" stroke-width="16" stroke-linecap="round" fill="none"/>
+      <g font-size="15" fill="currentColor" text-anchor="middle">
+        <circle cx="120" cy="130" r="30" fill="var(--bg)" stroke="var(--ink)" stroke-width="8"/><text x="120" y="137" font-weight="800" font-size="20">1</text>
+        <text x="120" y="200" font-weight="800" font-size="20">STM32CubeMX</text><text x="120" y="224">pins, clock, I2C, PWM</text><text x="120" y="246">→ generates project</text>
+        <circle cx="440" cy="130" r="30" fill="var(--bg)" stroke="var(--ink)" stroke-width="8"/><text x="440" y="137" font-weight="800" font-size="20">2</text>
+        <text x="440" y="200" font-weight="800" font-size="20">Keil uVision 5</text><text x="440" y="224">add the .c / .h files</text><text x="440" y="246">Build (F7) → .hex</text>
+        <circle cx="760" cy="130" r="30" fill="var(--bg)" stroke="var(--ink)" stroke-width="8"/><text x="760" y="137" font-weight="800" font-size="20">3</text>
+        <text x="760" y="200" font-weight="800" font-size="20">ST-Link Utility</text><text x="760" y="224">open the .hex</text><text x="760" y="246">Program &amp; Verify</text>
+        <circle cx="1080" cy="130" r="30" fill="var(--red)" stroke="var(--ink)" stroke-width="8"/><text x="1080" y="137" font-weight="800" font-size="20" fill="#fff">4</text>
+        <text x="1080" y="200" font-weight="800" font-size="20">Blue Pill runs</text><text x="1080" y="224">LCD, sensors,</text><text x="1080" y="246">servo, buzzer</text>
+      </g>
+      <g font-size="14" fill="var(--mute)" text-anchor="middle" font-weight="600">
+        <text x="280" y="98">.ioc → MDK-ARM project</text><text x="600" y="98">Smart_Storage.hex</text><text x="920" y="98">USB → ST-Link V2 → SWD</text>
+      </g>
+      <g font-size="14" fill="var(--mute)" text-anchor="middle"><text x="600" y="40">Keil can also flash directly with Download (F8). ST-Link Utility is the backup way.</text></g>
+    </svg>
+    <figcaption>The whole toolchain. Each program hands one thing to the next.</figcaption>
+  </figure>
+</header>
+
+<style>
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:99px;background:var(--soft)}
+nav a:focus-visible,nav a:hover{background:var(--blue);color:#fff}
+@media(max-width:900px){nav{position:static}}
+</style>
+<nav><div class="scroll">
+  <a href="#install">1 Install</a><a href="#hardware">2 Wiring</a><a href="#cubemx">3 CubeMX</a><a href="#files">4 Add files</a><a href="#keil">5 Keil</a><a href="#flash">6 Flash</a><a href="#test">7 Test order</a><a href="#fix">8 Fix problems</a><a href="#checklist">9 Checklist</a>
+</div></nav>
+
+<style>
+.metro{list-style:none;padding:0;margin:20px 0;position:relative}
+.metro::before{content:"";position:absolute;left:17px;top:10px;bottom:10px;width:10px;border-radius:5px;background:var(--c,var(--blue))}
+.metro>li{position:relative;padding:0 0 22px 64px;max-width:none}
+.metro>li::before{counter-increment:st;content:counter(st);position:absolute;left:4px;top:-2px;width:36px;height:36px;border-radius:50%;background:var(--bg);border:6px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:14px}
+.metro{counter-reset:st}
+.metro b{font-weight:800}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;align-items:start}
+</style>
+<section id="install"><div class="wrap">
+  <h2>1. Install the software (once, on Windows)</h2>
+  <ol class="metro" style="--c:var(--blue)">
+    <li><b>STM32CubeMX</b> from your first link. It needs Java; recent installers include it. On first start, go to <b>Help → Manage embedded software packages</b> and install the <b>STM32F1</b> package (or let CubeMX download it the first time you generate code).</li>
+    <li><b>Keil uVision 5 (MDK-ARM)</b> from your third link. Fill in the form, install to <code>C:\Keil_v5</code>. When <b>Pack Installer</b> opens, search <code>STM32F103C8</code> and install <b>Keil::STM32F1xx_DFP</b>.
+      <div class="note b">The free MDK-Lite mode only builds programs up to 32 KB. This project is small enough to fit. Arm also has a free non-commercial MDK Community licence with no size limit (Arm Compiler 6 only). If you ever see error <code>L6050U</code>, see section 8.</div></li>
+    <li><b>ST-Link Utility</b> from your second link (STSW-LINK004). It also installs the <b>ST-Link USB driver</b>. ST now recommends STM32CubeProgrammer instead, but ST-Link Utility still works fine for a Blue Pill.</li>
+    <li>Plug in the <b>ST-Link V2</b> dongle. In Device Manager it should appear under <b>Universal Serial Bus devices → STM32 STLink</b>. If it shows a yellow warning, install the driver <b>STSW-LINK009</b> from st.com.</li>
+    <li>Download the project zip I sent earlier and unzip it somewhere simple, e.g. <code>D:\CSE331L\</code>. Avoid spaces and Bangla/special characters in the path.</li>
+  </ol>
+</div></section>
+
+<style>
+.wiring text{font-family:Figtree,sans-serif}
+</style>
+<section id="hardware"><div class="wrap">
+  <h2>2. Hardware wiring</h2>
+  <p>Build it on the breadboard one module at a time, in the order of section 7. The picture shows the finished circuit.</p>
+  <figure class="wiring">
+    <div class="scroll"><svg viewBox="0 0 1040 680" role="img" aria-label="Wiring: DHT11 to PA0, HC-SR04 trigger to PA1 and echo through a 1k and 2k divider to PA2, FC-51 to PA3, servo signal to PA6, LCD through a level shifter to PB6 and PB7, buzzer to PB0, all grounds common, servo and 5V modules on an external 5V rail." style="min-width:760px">
+      <defs><marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="4" fill="currentColor"/></marker></defs>
+      <g font-size="14" fill="currentColor">
+        <!-- Blue Pill -->
+        <rect x="400" y="50" width="220" height="520" rx="10" fill="var(--blue)" opacity=".14"/>
+        <rect x="400" y="50" width="220" height="520" rx="10" fill="none" stroke="var(--blue)" stroke-width="3"/>
+        <text x="510" y="392" text-anchor="middle" font-weight="800" font-size="20">STM32F103C8T6</text>
+        <text x="510" y="416" text-anchor="middle" font-weight="800" font-size="20">Blue Pill</text>
+        <text x="510" y="440" text-anchor="middle" fill="var(--mute)">3.3V logic</text>
+        <rect x="470" y="470" width="80" height="34" rx="4" fill="none" stroke="currentColor"/><text x="510" y="492" text-anchor="middle" font-size="12">BOOT0 = 0</text>
+        <g font-weight="800" font-size="15">
+          <text x="410" y="115">PA0</text><text x="410" y="195">PA1</text><text x="410" y="245">PA2</text><text x="410" y="345">PA3</text><text x="410" y="465">PA6</text>
+          <text x="610" y="105" text-anchor="end">PB7 SDA</text><text x="610" y="145" text-anchor="end">PB6 SCL</text><text x="610" y="305" text-anchor="end">PB0</text>
+          <text x="610" y="505" text-anchor="end">3.3V</text><text x="610" y="545" text-anchor="end">GND</text>
+        </g>
+        <!-- DHT11 -->
+        <rect x="30" y="70" width="210" height="70" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="45" y="98" font-weight="800">DHT11</text><text x="45" y="122" fill="var(--mute)" font-size="13">VCC 3.3V · GND · DATA</text>
+        <path d="M240 110 H400" stroke="var(--blue)" stroke-width="4" fill="none"/>
+        <text x="320" y="102" text-anchor="middle" font-size="12">DATA</text>
+        <!-- HC-SR04 -->
+        <rect x="30" y="165" width="210" height="100" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="45" y="192" font-weight="800">HC-SR04</text><text x="45" y="214" fill="var(--mute)" font-size="13">VCC 5V · GND</text><text x="45" y="252" fill="var(--mute)" font-size="13">TRIG · ECHO (5V out!)</text>
+        <path d="M240 190 H400" stroke="var(--blue)" stroke-width="4" fill="none"/><text x="320" y="182" text-anchor="middle" font-size="12">TRIG</text>
+        <path d="M240 240 H262" stroke="var(--red)" stroke-width="4"/>
+        <rect x="262" y="230" width="50" height="20" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><text x="287" y="245" text-anchor="middle" font-size="12" font-weight="800">1kΩ</text>
+        <path d="M312 240 H400" stroke="var(--blue)" stroke-width="4"/>
+        <circle cx="350" cy="240" r="5"/>
+        <path d="M350 240 V262" stroke="currentColor" stroke-width="3"/>
+        <rect x="340" y="262" width="20" height="30" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><text x="368" y="282" font-size="12" font-weight="800">2kΩ</text>
+        <path d="M350 292 V300 M336 300 H364 M341 306 H359 M346 312 H354" stroke="currentColor" stroke-width="3"/>
+        <text x="262" y="224" font-size="12">ECHO</text><text x="318" y="230" font-size="12" fill="var(--mute)">≈3.3V</text>
+        <!-- FC-51 -->
+        <rect x="30" y="300" width="210" height="70" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="45" y="328" font-weight="800">FC-51 IR</text><text x="45" y="352" fill="var(--mute)" font-size="13">VCC 3.3V · GND · OUT</text>
+        <path d="M240 340 H400" stroke="var(--blue)" stroke-width="4" fill="none"/>
+        <text x="300" y="332" text-anchor="middle" font-size="12">OUT</text>
+        <!-- SG90 -->
+        <rect x="30" y="410" width="210" height="90" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="45" y="438" font-weight="800">SG90 servo</text><text x="45" y="460" fill="var(--mute)" font-size="13">brown GND · red 5V EXT</text><text x="45" y="482" fill="var(--mute)" font-size="13">orange = signal</text>
+        <path d="M240 460 H400" stroke="var(--amber)" stroke-width="5" fill="none"/><text x="320" y="452" text-anchor="middle" font-size="12">PWM 50 Hz</text>
+        <path d="M150 500 V610" stroke="var(--red)" stroke-width="4"/>
+        <!-- Level shifter + LCD -->
+        <rect x="660" y="70" width="110" height="100" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="715" y="100" text-anchor="middle" font-weight="800" font-size="13">Level</text><text x="715" y="118" text-anchor="middle" font-weight="800" font-size="13">shifter</text>
+        <text x="715" y="142" text-anchor="middle" fill="var(--mute)" font-size="12">LV 3.3V · HV 5V</text>
+        <path d="M620 100 H660 M620 140 H660 M770 100 H820 M770 140 H820" stroke="var(--green)" stroke-width="4"/>
+        <rect x="820" y="55" width="200" height="130" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <rect x="840" y="75" width="160" height="50" rx="4" fill="var(--green)" opacity=".35"/>
+        <text x="850" y="96" font-size="13" font-weight="800">SMART STORAGE</text><text x="850" y="116" font-size="13" font-weight="800">T:28C  H:65%</text>
+        <text x="840" y="150" font-weight="800">LCD 16×2 + I2C</text><text x="840" y="172" fill="var(--mute)" font-size="13">VCC 5V · GND · SDA · SCL</text>
+        <!-- Buzzer -->
+        <rect x="820" y="260" width="200" height="80" rx="8" fill="var(--soft)" stroke="currentColor"/>
+        <text x="840" y="292" font-weight="800">Active buzzer</text><text x="840" y="316" fill="var(--mute)" font-size="13">VCC 5V · GND · IN</text>
+        <path d="M620 300 H820" stroke="var(--blue)" stroke-width="4"/><text x="720" y="292" text-anchor="middle" font-size="12">IN</text>
+        <!-- Supply -->
+        <rect x="820" y="420" width="200" height="90" rx="8" fill="var(--soft)" stroke="var(--red)" stroke-width="3"/>
+        <text x="840" y="452" font-weight="800">External 5V supply</text><text x="840" y="476" fill="var(--mute)" font-size="13">≥ 1 A, regulated</text><text x="840" y="496" fill="var(--mute)" font-size="13">+5V and GND to rails</text>
+        <path d="M900 510 V610 M960 510 V640" stroke="currentColor" stroke-width="0"/>
+        <path d="M900 510 V610" stroke="var(--red)" stroke-width="4"/><path d="M960 510 V640" stroke="currentColor" stroke-width="4"/>
+        <!-- rails -->
+        <path d="M30 610 H1020" stroke="var(--red)" stroke-width="7"/><text x="170" y="600" font-weight="800" fill="var(--red)">+5V rail: servo, HC-SR04, LCD, buzzer, level shifter HV</text>
+        <path d="M30 640 H1020" stroke="currentColor" stroke-width="7"/><text x="30" y="668" font-weight="800">GND rail: EVERY ground joins here, including the Blue Pill GND</text>
+        <path d="M600 545 H640 V640" stroke="currentColor" stroke-width="4" fill="none"/>
+        <path d="M620 505 H660" stroke="var(--blue)" stroke-width="3" stroke-dasharray="6 5"/><text x="666" y="509" font-size="12">3.3V to sensors</text>
+      </g>
+    </svg></div>
+    <figcaption>The Blue Pill's 3.3V pin powers the DHT11, the FC-51 and the low side of the level shifter. Blue lines are 3.3V signals, the amber line is the servo PWM, green is I2C, red is 5V. The 1kΩ/2kΩ divider brings the HC-SR04's 5V echo down to about 3.3V for PA2.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div>
+      <h3>Power rules</h3>
+      <ul>
+        <li><b>All grounds together.</b> No shared GND = random readings and a jittering servo.</li>
+        <li><b>The servo takes its 5V from the external supply</b>, never from the Blue Pill. Add a 470–1000 µF capacitor across servo 5V/GND if the board resets.</li>
+        <li><b>The echo divider is required</b>: PA2 is not 5V tolerant. Measure PA2 with a multimeter: about 3.3V when ECHO is high.</li>
+        <li>Power the Blue Pill from the ST-Link's 3.3V while you develop. Don't also feed its 5V pin from the supply.</li>
+        <li>BOOT0 jumper at <b>0</b> (normal run). BOOT1 at 0.</li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <svg viewBox="0 0 520 250" role="img" aria-label="ST-Link V2 to Blue Pill: SWDIO to DIO, SWCLK to CLK, GND to GND, 3.3V to 3.3V.">
+        <g font-size="14" fill="currentColor" font-family="Figtree,sans-serif">
+          <rect x="20" y="40" width="170" height="170" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="2"/>
+          <text x="105" y="30" text-anchor="middle" font-weight="800">ST-Link V2 dongle</text>
+          <rect x="330" y="40" width="170" height="170" rx="10" fill="var(--blue)" opacity=".14"/><rect x="330" y="40" width="170" height="170" rx="10" fill="none" stroke="var(--blue)" stroke-width="2"/>
+          <text x="415" y="30" text-anchor="middle" font-weight="800">Blue Pill 4-pin header</text>
+          <g font-weight="800">
+            <text x="40" y="80">SWDIO</text><text x="40" y="120">SWCLK</text><text x="40" y="160">GND</text><text x="40" y="200">3.3V</text>
+            <text x="480" y="80" text-anchor="end">DIO</text><text x="480" y="120" text-anchor="end">CLK</text><text x="480" y="160" text-anchor="end">GND</text><text x="480" y="200" text-anchor="end">3.3</text>
+          </g>
+          <path d="M190 75 H330" stroke="var(--blue)" stroke-width="5"/><path d="M190 115 H330" stroke="var(--amber)" stroke-width="5"/>
+          <path d="M190 155 H330" stroke="currentColor" stroke-width="5"/><path d="M190 195 H330" stroke="var(--red)" stroke-width="5"/>
+        </g>
+      </svg>
+      <figcaption>Four wires from the ST-Link to the header at the end of the Blue Pill. Read the labels on both. Pin order differs between dongles.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<style>
+.chip text{font-family:Figtree,sans-serif}
+.cfg td:first-child{font-weight:800;white-space:nowrap}
+</style>
+<section id="cubemx"><div class="wrap">
+  <h2>3. STM32CubeMX: set up the chip and generate the Keil project</h2>
+  <div class="grid2">
+    <figure class="chip" style="margin:0">
+      <svg id="chip" viewBox="0 0 560 560" role="img" aria-label="CubeMX pinout view of STM32F103C8T6 LQFP48 with the project's pins highlighted: PA0, PA1, PC13 and others in green."></svg>
+      <figcaption>What the <b>Pinout view</b> should look like when you finish. Coloured pins are the ones you set; grey ones stay unused.</figcaption>
+    </figure>
+    <ol class="metro" style="--c:var(--green)">
+      <li><b>File → New Project</b> → in <i>Part Number</i> type <code>STM32F103C8</code> → pick <b>STM32F103C8Tx</b> → <b>Start Project</b>.</li>
+      <li><b>System Core → SYS</b> → Debug = <b>Serial Wire</b>. Don't skip this: without it the chip can stop accepting new code.</li>
+      <li><b>System Core → RCC</b> → High Speed Clock (HSE) = <b>Crystal/Ceramic Resonator</b>.</li>
+      <li><b>Clock Configuration</b> tab → HCLK box type <b>72</b> and press Enter → let CubeMX solve it. Check: PLL Source = HSE, PLLMul = ×9, APB1 = /2 (36 MHz), APB2 = /1.</li>
+      <li><b>Connectivity → I2C1</b> → Mode = <b>I2C</b>, speed 100 kHz. PB6 = SCL, PB7 = SDA appear automatically.</li>
+      <li><b>Timers → TIM3</b> → Clock Source = <b>Internal Clock</b>, Channel1 = <b>PWM Generation CH1</b>. Parameter Settings: Prescaler <b>71</b>, Counter Period <b>19999</b>, auto-reload preload <b>Enable</b>, Pulse <b>1500</b>.</li>
+      <li>Click pins in the chip view and set: <b>PA0, PA1, PB0, PC13</b> → GPIO_Output; <b>PA2, PA3</b> → GPIO_Input.</li>
+      <li><b>System Core → GPIO</b>: PA0 output type <b>Open Drain</b>; PA2 pull <b>Pull-down</b>; PA3 pull <b>Pull-up</b>.</li>
+      <li><b>Project Manager</b> tab: Project Name <code>Smart_Storage</code>, location your folder, <b>Toolchain / IDE = MDK-ARM</b>, Min Version <b>V5</b>.</li>
+      <li>Project Manager → <b>Code Generator</b>: choose “Copy only the necessary library files”. Leave “Generate peripheral initialization as a pair of .c/.h files” <b>unticked</b>.</li>
+      <li>Click <b>GENERATE CODE</b> → <b>Open Project</b>. Keil opens the project.</li>
+    </ol>
+  </div>
+  <div class="note b">You don't set up TIM4 in CubeMX. The file <code>delay_us.c</code> switches it on in code for the microsecond timing.</div>
+</div></section>
+
+<style>
+.tree{background:var(--soft);padding:18px 20px;border-radius:10px;font:600 14.5px/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+.tree .n{color:var(--green)}.tree .m{color:var(--amber)}.tree .d{color:var(--mute);font-weight:400}
+</style>
+<section id="files"><div class="wrap">
+  <h2>4. Which files go where</h2>
+  <p>CubeMX made the folder below. Copy my files into the two <b>Core</b> folders. This is the easy way: those folders are already on Keil's include path, so you don't need any extra settings.</p>
+  <div class="grid2">
+<div class="tree">Smart_Storage/
+├── Smart_Storage.ioc        <span class="d">← CubeMX file (reopen to change pins)</span>
+├── Core/
+│   ├── Inc/                 <span class="d">← copy ALL my .h files here</span>
+│   │   ├── main.h  stm32f1xx_hal_conf.h  stm32f1xx_it.h   <span class="d">(generated)</span>
+│   │   ├── <span class="n">app_config.h</span>  <span class="n">delay_us.h</span>  <span class="n">dht11.h</span>  <span class="n">hcsr04.h</span>
+│   │   ├── <span class="n">ir_sensor.h</span>  <span class="n">servo.h</span>  <span class="n">lcd.h</span>  <span class="n">buzzer.h</span>
+│   │   └── <span class="n">inventory.h</span>  <span class="n">system_control.h</span>  <span class="n">hw_tests.h</span>
+│   └── Src/                 <span class="d">← copy ALL my .c files here</span>
+│       ├── <span class="m">main.c</span>               <span class="d">← REPLACE with mine (or merge)</span>
+│       ├── stm32f1xx_hal_msp.c  stm32f1xx_it.c  system_stm32f1xx.c
+│       ├── <span class="n">delay_us.c</span>  <span class="n">dht11.c</span>  <span class="n">hcsr04.c</span>  <span class="n">ir_sensor.c</span>
+│       ├── <span class="n">servo.c</span>  <span class="n">lcd.c</span>  <span class="n">buzzer.c</span>
+│       └── <span class="n">inventory.c</span>  <span class="n">system_control.c</span>  <span class="n">hw_tests.c</span>
+├── Drivers/                 <span class="d">← HAL library (don't touch)</span>
+└── MDK-ARM/
+    ├── Smart_Storage.uvprojx  <span class="d">← double-click to open in Keil</span>
+    └── Smart_Storage/
+        └── <span class="m">Smart_Storage.hex</span>      <span class="d">← appears after Build</span></div>
+    <div>
+      <h3>From my zip</h3>
+      <table class="stack">
+        <thead><tr><th>Zip folder</th><th>Copy</th><th>To</th></tr></thead>
+        <tbody>
+          <tr><td>Drivers/Delay, DHT11, HC_SR04, IR_Sensor, Servo, LCD_I2C, Buzzer</td><td>.c files</td><td>Core/Src</td></tr>
+          <tr><td>Same folders</td><td>.h files</td><td>Core/Inc</td></tr>
+          <tr><td>Application</td><td>.c files</td><td>Core/Src</td></tr>
+          <tr><td>Application</td><td>.h files (incl. app_config.h)</td><td>Core/Inc</td></tr>
+          <tr><td>Core/Src/main.c</td><td>main.c</td><td>Core/Src (overwrite)</td></tr>
+        </tbody>
+      </table>
+      <div class="note">That's <b>10 new .c</b> files and <b>11 new .h</b> files, plus the new <code>main.c</code>. Copying files into the folder is not enough for .c files: Keil only compiles files you also add to the project (step 2 in section 5).</div>
+      <p><b>Replacing main.c vs merging:</b> my <code>main.c</code> has the same setup functions CubeMX generates for these settings, so replacing it is fine. If you regenerate from CubeMX later, it keeps everything between <code>USER CODE BEGIN</code> and <code>USER CODE END</code>, so the app code survives.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.keil text{font-family:Figtree,sans-serif}
+.opt td:first-child{font-weight:800}
+</style>
+<section id="keil"><div class="wrap">
+  <h2>5. Keil uVision 5: add the files, set options, build</h2>
+  <figure class="keil">
+    <div class="scroll"><svg viewBox="0 0 1100 430" role="img" aria-label="Keil uVision window: toolbar with Build F7, Rebuild, Download F8 and Options for Target; the Project panel with the Application/User/Core group holding the added files." style="min-width:720px">
+      <g font-size="14" fill="currentColor">
+        <rect x="10" y="10" width="1080" height="410" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="2"/>
+        <rect x="10" y="10" width="1080" height="36" rx="10" fill="var(--blue)" opacity=".2"/>
+        <text x="28" y="34" font-weight="800">Smart_Storage — µVision</text>
+        <!-- toolbar -->
+        <g>
+          <rect x="30" y="58" width="40" height="34" rx="5" fill="var(--bg)" stroke="currentColor"/><text x="50" y="81" text-anchor="middle" font-weight="800">⬚</text>
+          <rect x="80" y="58" width="40" height="34" rx="5" fill="var(--amber)" stroke="currentColor"/><text x="100" y="81" text-anchor="middle" font-weight="800">B</text>
+          <rect x="130" y="58" width="40" height="34" rx="5" fill="var(--bg)" stroke="currentColor"/><text x="150" y="81" text-anchor="middle" font-weight="800">R</text>
+          <rect x="190" y="58" width="40" height="34" rx="5" fill="var(--green)" stroke="currentColor"/><text x="210" y="81" text-anchor="middle" font-weight="800" fill="#fff">L</text>
+          <rect x="250" y="58" width="40" height="34" rx="5" fill="var(--red)" stroke="currentColor"/><text x="270" y="81" text-anchor="middle" font-weight="800" fill="#fff">✦</text>
+        </g>
+        <g font-size="13" font-weight="800">
+          <path d="M100 92 V122" stroke="currentColor"/><text x="100" y="138" text-anchor="middle">Build F7</text>
+          <path d="M150 92 V150" stroke="currentColor"/><text x="150" y="166" text-anchor="middle">Rebuild</text>
+          <path d="M210 92 V122" stroke="currentColor"/><text x="210" y="138" text-anchor="middle">Download F8</text>
+          <path d="M270 92 V150" stroke="currentColor"/><text x="300" y="166" text-anchor="middle">Options for Target (magic wand)</text>
+        </g>
+        <!-- project tree -->
+        <rect x="30" y="190" width="380" height="215" rx="6" fill="var(--bg)" stroke="currentColor"/>
+        <text x="45" y="214" font-weight="800">Project</text>
+        <g font-size="13.5">
+          <text x="45" y="240">▾ Smart_Storage</text>
+          <text x="65" y="262">▸ Application/MDK-ARM</text>
+          <text x="65" y="284" font-weight="800" fill="var(--green)">▾ Application/User/Core   ← right-click here</text>
+          <text x="90" y="306">main.c · stm32f1xx_it.c · stm32f1xx_hal_msp.c</text>
+          <text x="90" y="328" fill="var(--green)" font-weight="800">+ delay_us.c dht11.c hcsr04.c ir_sensor.c</text>
+          <text x="90" y="350" fill="var(--green)" font-weight="800">+ servo.c lcd.c buzzer.c inventory.c</text>
+          <text x="90" y="372" fill="var(--green)" font-weight="800">+ system_control.c hw_tests.c</text>
+          <text x="65" y="394">▸ Drivers/STM32F1xx_HAL_Driver · ▸ Drivers/CMSIS</text>
+        </g>
+        <!-- build output -->
+        <rect x="430" y="190" width="640" height="215" rx="6" fill="var(--bg)" stroke="currentColor"/>
+        <text x="445" y="214" font-weight="800">Build Output</text>
+        <g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="13">
+          <text x="445" y="242">*** Using Compiler 'V6.x', folder: 'C:\Keil_v5\ARM\ARMCLANG\Bin'</text>
+          <text x="445" y="264">Build target 'Smart_Storage'</text>
+          <text x="445" y="286">compiling system_control.c...</text>
+          <text x="445" y="308">linking...</text>
+          <text x="445" y="330">Program Size: Code=… RO-data=… RW-data=… ZI-data=…</text>
+          <text x="445" y="352">FromELF: creating hex file...</text>
+          <text x="445" y="378" font-weight="800" fill="var(--green)">"Smart_Storage\Smart_Storage.axf" - 0 Error(s), 0 Warning(s).</text>
+        </g>
+      </g>
+    </svg></div>
+    <figcaption>Where things are in Keil. You're looking for 0 Error(s) at the bottom of Build Output, and the line “creating hex file”.</figcaption>
+  </figure>
+  <div class="grid2">
+    <ol class="metro" style="--c:var(--amber)">
+      <li>Open <code>MDK-ARM/Smart_Storage.uvprojx</code> (CubeMX's <i>Open Project</i> does this). If Keil asks to install a missing pack, say yes.</li>
+      <li>In the <b>Project</b> panel, right-click <b>Application/User/Core</b> → <b>Add Existing Files to Group…</b> → go to <code>Core/Src</code> → select the <b>10 new .c files</b> (hold Ctrl) → <b>Add</b> → <b>Close</b>. You don't add .h files.</li>
+      <li>Click the <b>magic wand (Options for Target)</b> and set the tabs in the table on the right.</li>
+      <li>Open <code>main.c</code>, find <code>#define APP_MODE</code> and pick a test (start with <code>APP_MODE_TEST_I2C_SCAN</code>, see section 7).</li>
+      <li>Press <b>F7 (Build)</b>. Fix anything red. You should get <b>0 Error(s)</b>; a few HAL warnings are harmless.</li>
+      <li>Press <b>F8 (Download)</b> to flash through the ST-Link. With “Reset and Run” ticked the program starts right away. Otherwise press the Blue Pill's reset button.</li>
+    </ol>
+    <div>
+      <h3>Options for Target (magic wand)</h3>
+      <table class="stack opt">
+        <thead><tr><th>Tab</th><th>Setting</th></tr></thead>
+        <tbody>
+          <tr><td>Target</td><td>ARM Compiler: <b>Use default compiler version 6</b>. Tick <b>Use MicroLIB</b> (smaller code; snprintf still works).</td></tr>
+          <tr><td>Output</td><td>Tick <b>Create HEX File</b> (needed for ST-Link Utility).</td></tr>
+          <tr><td>C/C++ (AC6)</td><td>Language C: <b>c99</b> or <b>gnu11</b>. Optimization: <b>-O1</b> (or <b>-Oz</b> for the smallest size). Include Paths already has <code>../Core/Inc</code>.</td></tr>
+          <tr><td>Debug</td><td>Right side: <b>Use ST-Link Debugger</b> → <b>Settings</b> → Port <b>SW</b>, Max Clock 1.8 MHz. The SW Device box should show an IDCODE.</td></tr>
+          <tr><td>Debug → Settings → Flash Download</td><td>Tick <b>Erase Sectors</b>, <b>Program</b>, <b>Verify</b>, <b>Reset and Run</b>. The algorithm list should show <i>STM32F10x Med-density Flash</i>. If empty, click Add and pick it.</td></tr>
+          <tr><td>Utilities</td><td>Tick <b>Use Debug Driver</b> (uses the ST-Link for F8).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.stl text{font-family:Figtree,sans-serif}
+</style>
+<section id="flash"><div class="wrap">
+  <h2>6. Flash with ST-Link Utility (if F8 in Keil doesn't work)</h2>
+  <div class="grid2">
+    <ol class="metro" style="--c:var(--red)">
+      <li>Connect the ST-Link to the PC and to the Blue Pill (4 wires, section 2). Close Keil's debugger if it's running.</li>
+      <li>Open <b>STM32 ST-Link Utility</b> → <b>Target → Connect</b> (plug icon). The bottom log should show <i>Device ID: 0x410</i>, flash size 64 KB (or 128 KB).</li>
+      <li><b>File → Open file…</b> → go to <code>MDK-ARM\Smart_Storage\</code> → choose <code>Smart_Storage.hex</code>.</li>
+      <li><b>Target → Program &amp; Verify…</b> (Ctrl+P) → tick <b>Verify while programming</b> and <b>Reset after programming</b> → <b>Start</b>.</li>
+      <li>Wait for <i>Verification...OK</i> and <i>Programmed memory Checksum</i>. The board resets and runs your program.</li>
+      <li>Every time you change code: Build in Keil (F7) → in ST-Link Utility press <b>Ctrl+P → Start</b> again. It reloads the new .hex.</li>
+    </ol>
+    <figure class="stl" style="margin:0">
+      <svg viewBox="0 0 520 300" role="img" aria-label="ST-Link Utility window with Connect and Program and Verify buttons and a log showing Device ID 0x410 and Verification OK.">
+        <g font-size="14" fill="currentColor">
+          <rect x="10" y="10" width="500" height="280" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="2"/>
+          <text x="26" y="36" font-weight="800">STM32 ST-LINK Utility</text>
+          <rect x="26" y="52" width="90" height="34" rx="5" fill="var(--green)"/><text x="71" y="74" text-anchor="middle" fill="#fff" font-weight="800">Connect</text>
+          <rect x="126" y="52" width="160" height="34" rx="5" fill="var(--red)"/><text x="206" y="74" text-anchor="middle" fill="#fff" font-weight="800">Program &amp; Verify</text>
+          <rect x="296" y="52" width="110" height="34" rx="5" fill="var(--bg)" stroke="currentColor"/><text x="351" y="74" text-anchor="middle" font-weight="800">Open .hex</text>
+          <rect x="26" y="100" width="468" height="176" rx="6" fill="var(--bg)" stroke="currentColor"/>
+          <g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12.5">
+            <text x="38" y="124">Connected via SWD.</text>
+            <text x="38" y="146">Connection mode : Normal.</text>
+            <text x="38" y="168">Device ID:0x410</text>
+            <text x="38" y="190">Device flash Size : 64KBytes</text>
+            <text x="38" y="212">Device family :STM32F10xx Medium-density</text>
+            <text x="38" y="240" fill="var(--green)" font-weight="800">Verification...OK</text>
+            <text x="38" y="262" fill="var(--green)" font-weight="800">Programmed memory Checksum: 0x00…</text>
+          </g>
+        </g>
+      </svg>
+      <figcaption>A good connection shows Device ID 0x410. That's the STM32F103 medium-density family, which includes the Blue Pill.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<section id="test"><div class="wrap">
+  <h2>7. Test order: one part at a time</h2>
+  <p>For each row: wire only that part, set <code>APP_MODE</code> in <code>main.c</code>, press F7, flash, and check the result. The green LED on PC13 blinks in every test, so you know the code is running even if the LCD isn't working yet.</p>
+  <table class="stack">
+    <thead><tr><th>#</th><th>Wire</th><th>APP_MODE</th><th>You should see</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>LCD + level shifter</td><td><code>APP_MODE_TEST_I2C_SCAN</code></td><td><code>I2C ADDR: 0x27</code> (or 0x3F). Put it in <code>LCD_I2C_ADDR</code> in app_config.h</td></tr>
+      <tr><td>2</td><td>—</td><td><code>APP_MODE_TEST_LCD</code></td><td>SMART STORAGE + counting number. Blank? Turn the blue contrast screw</td></tr>
+      <tr><td>3</td><td>Buzzer</td><td><code>APP_MODE_TEST_BUZZER</code></td><td>Beep every ~1.3 s. Beeps the opposite way? Set <code>BUZZER_ACTIVE_HIGH 0</code></td></tr>
+      <tr><td>4</td><td>DHT11</td><td><code>APP_MODE_TEST_DHT11</code></td><td>TEMP: 28 C / HUM: 65%</td></tr>
+      <tr><td>5</td><td>HC-SR04 + divider</td><td><code>APP_MODE_TEST_ULTRASONIC</code></td><td>DIST: 23.4 cm. Write down the empty-box and full-box values → <code>STORAGE_EMPTY_MM</code> / <code>STORAGE_FULL_MM</code></td></tr>
+      <tr><td>6</td><td>FC-51</td><td><code>APP_MODE_TEST_IR</code></td><td>DETECTED / CLEAR; the LED follows your hand</td></tr>
+      <tr><td>7</td><td>Servo + external 5V</td><td><code>APP_MODE_TEST_SERVO</code></td><td>Moves closed ↔ open every 2 s. Adjust <code>LID_OPEN_ANGLE</code> to suit your lid</td></tr>
+      <tr><td>8</td><td>Everything</td><td><code>APP_MODE_FULL_SYSTEM</code></td><td>4 screens rotating, lid opens for objects, beeps on warnings</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section id="fix"><div class="wrap">
+  <h2>8. Fix common problems</h2>
+  <table class="stack">
+    <thead><tr><th>Message or symptom</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Keil: <code>cannot open source input file "dht11.h"</code></td><td>The .h file isn't in <code>Core/Inc</code>. Copy it there.</td></tr>
+      <tr><td>Keil: <code>undefined symbol System_Init</code> (or any of my functions)</td><td>The .c file wasn't added to the project group (section 5, step 2).</td></tr>
+      <tr><td>Keil: <code>L6050U / L6047U code size exceeds…</code></td><td>Tick Use MicroLIB and set optimization to -Oz. Or activate the free MDK Community licence (File → License Management) and use Compiler 6.</td></tr>
+      <tr><td>Keil: <code>No ST-LINK detected</code></td><td>Install the ST-Link driver (comes with ST-Link Utility, or STSW-LINK009). Try another USB port or cable.</td></tr>
+      <tr><td><code>No target connected</code> / <code>Can not connect to target</code></td><td>Check the 4 SWD wires and that the board has 3.3V. In Debug → Settings, set Connect = <b>under Reset</b> and hold the Blue Pill's reset button while you click Connect/Download.</td></tr>
+      <tr><td>It worked once, now it won't connect at all</td><td>SYS → Debug wasn't set to Serial Wire. Set the BOOT0 jumper to 1, reset, flash a correct program, set BOOT0 back to 0.</td></tr>
+      <tr><td>Clone chip: “Could not verify ST device”, or IDCODE 0x2BA01477 with a different part</td><td>Many cheap boards use CS32F103/CKS32 clones. ST-Link Utility usually still programs them; use it instead of Keil's F8.</td></tr>
+      <tr><td>Flashed OK but nothing happens</td><td>Press reset. Check BOOT0 = 0. Fast LED blink = <code>Error_Handler</code> (clock didn't start: check HSE is set to Crystal).</td></tr>
+      <tr><td>Servo jitters / board resets when servo moves</td><td>Servo needs the external 5V and a shared GND. Add a big capacitor across servo power.</td></tr>
+      <tr><td>Distance jumps around</td><td>Point the HC-SR04 straight down at a flat area; keep it away from the box walls.</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<style>
+.ck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px}
+.ck h3{margin-top:0;padding-bottom:6px;border-bottom:6px solid var(--c)}
+.ck label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--blue)}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+#ckbar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;margin:10px 0 24px;max-width:600px}#ckfill{height:100%;width:0;background:var(--green)}
+</style>
+<section id="checklist"><div class="wrap">
+  <h2>9. Checklist: what to do in each program</h2>
+  <p><span id="cknum">0</span> done. Your ticks are saved in this browser.</p>
+  <div id="ckbar"><div id="ckfill"></div></div>
+  <div class="ck" id="ck"></div>
+</div></section>
+
+<footer class="wrap" style="padding:30px 20px 60px;color:var(--mute);font-size:14px">The diagrams are drawn illustrations; your CubeMX and Keil versions may look slightly different. Code: Smart_Storage_Management.zip from the chat.</footer>
+
+<script>
+{
+  // LQFP48 pin names, pin 1 = top of left side, counter-clockwise
+  const P=['VBAT','PC13','PC14','PC15','PD0','PD1','NRST','VSSA','VDDA','PA0','PA1','PA2',
+           'PA3','PA4','PA5','PA6','PA7','PB0','PB1','PB2','PB10','PB11','VSS','VDD',
+           'PB12','PB13','PB14','PB15','PA8','PA9','PA10','PA11','PA12','PA13','VSS','VDD',
+           'PA14','PA15','PB3','PB4','PB5','PB6','PB7','BOOT0','PB8','PB9','VSS','VDD'];
+  const use={PC13:['LED','g'],PD0:['OSC_IN','g'],PD1:['OSC_OUT','g'],PA0:['DHT11','g'],PA1:['TRIG','g'],PA2:['ECHO','g'],
+    PA3:['IR','g'],PA6:['TIM3_CH1','a'],PB0:['BUZZER','g'],PA13:['SWDIO','b'],PA14:['SWCLK','b'],PB6:['I2C1_SCL','b'],PB7:['I2C1_SDA','b']};
+  const col={g:'var(--green)',a:'var(--amber)',b:'var(--blue)'};
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const L=160,T=160,S=240,step=S/12; let o='';
+  o+=`<rect x="${L}" y="${T}" width="${S}" height="${S}" rx="8" fill="var(--soft)" stroke="currentColor" stroke-width="2"/>`;
+  o+=`<text x="${L+S/2}" y="${T+S/2-6}" text-anchor="middle" font-weight="800" font-size="17" fill="currentColor">STM32F103C8Tx</text><text x="${L+S/2}" y="${T+S/2+16}" text-anchor="middle" font-size="13" fill="var(--mute)">LQFP48</text>`;
+  P.forEach((n,i)=>{
+    const side=Math.floor(i/12),k=i%12,c=step*(k+.5),u=use[n],f=u?col[u[1]]:'var(--line)';
+    let x,y,w,h,tx,ty,anc,rot='';
+    if(side===0){x=L-18;y=T+c-5;w=18;h=10;tx=L-24;ty=y+9;anc='end'}
+    else if(side===1){x=L+c-5;y=T+S;w=10;h=18;tx=x+5;ty=T+S+24;anc='end';rot=`transform="rotate(-90 ${tx} ${ty})"`}
+    else if(side===2){x=L+S;y=T+S-c-5;w=18;h=10;tx=L+S+24;ty=y+9;anc='start'}
+    else {x=L+S-c-5;y=T-18;w=10;h=18;tx=x+5;ty=T-24;anc='start';rot=`transform="rotate(-90 ${tx} ${ty})"`}
+    o+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="currentColor" stroke-width=".6"/>`;
+    if(u) o+=`<text x="${tx}" y="${ty}" text-anchor="${anc}" font-size="12" font-weight="800" fill="currentColor" ${rot}>${esc(n)} ${esc(u[0])}</text>`;
+  });
+  document.getElementById('chip').innerHTML=o;
+
+  const CK=[
+    ['Hardware (breadboard)','var(--red)',['All parts collected and checked','BOOT0 jumper set to 0','ST-Link wired: SWDIO, SWCLK, GND, 3.3V','External 5V on + rail, GND on - rail','Blue Pill GND joined to GND rail','HC-SR04 echo through 1k / 2k divider (PA2 ≈ 3.3V)','Servo red wire on external 5V, not the Blue Pill','LCD SDA→PB7, SCL→PB6 via level shifter','DHT11→PA0, TRIG→PA1, FC-51→PA3, buzzer→PB0, servo→PA6']],
+    ['STM32CubeMX','var(--green)',['New project: STM32F103C8Tx','SYS → Debug = Serial Wire','RCC → HSE = Crystal','Clock: HCLK 72 MHz','I2C1 = I2C (PB6/PB7)','TIM3 CH1 PWM: PSC 71, Period 19999','PA0/PA1/PB0/PC13 output, PA2/PA3 input','PA0 open drain, PA2 pull-down, PA3 pull-up','Project Manager: Toolchain MDK-ARM V5','GENERATE CODE']],
+    ['Windows File Explorer','var(--amber)',['10 .c files copied to Core\\Src','main.c replaced in Core\\Src','11 .h files (incl. app_config.h) copied to Core\\Inc']],
+    ['Keil uVision 5','var(--blue)',['STM32F1xx_DFP pack installed','Open MDK-ARM\\Smart_Storage.uvprojx','10 .c files added to Application/User/Core group','Target tab: Use MicroLIB ticked','Output tab: Create HEX File ticked','Debug: ST-Link Debugger, Port SW, Reset and Run','F7 Build → 0 Error(s)','F8 Download works (or use ST-Link Utility)']],
+    ['ST-Link Utility (backup)','var(--red)',['Target → Connect shows Device ID 0x410','Open MDK-ARM\\Smart_Storage\\Smart_Storage.hex','Program & Verify → Verification OK']],
+    ['Testing (change APP_MODE each time)','var(--green)',['I2C scan shows LCD address','LCD test shows text','Buzzer test beeps','DHT11 shows temp & humidity','Ultrasonic shows distance','Empty & full distances written in app_config.h','IR shows DETECTED / CLEAR','Servo opens & closes, angles adjusted','FULL SYSTEM: 4 screens, lid, alerts work']],
+    ['GitHub, report & demo','var(--amber)',['Repo created, code + .gitignore pushed','Circuit diagram & pin table in report','Phase 7 test table filled in','Photos of the finished prototype','Demo video recorded']]
+  ];
+  let saved={};try{saved=JSON.parse(localStorage.getItem('ss-ck')||'{}')}catch(e){}
+  let h='',n=0;
+  CK.forEach((g,gi)=>{h+=`<div style="--c:${g[1]}"><h3>${esc(g[0])}</h3>`;g[2].forEach((t,ti)=>{const id=`c${gi}_${ti}`;n++;h+=`<label><input type="checkbox" id="${id}" ${saved[id]?'checked':''}><span>${esc(t)}</span></label>`});h+='</div>'});
+  const box=document.getElementById('ck');box.innerHTML=h;
+  const upd=()=>{const c=box.querySelectorAll('input:checked').length;document.getElementById('cknum').textContent=`${c} of ${n}`;document.getElementById('ckfill').style.width=(100*c/n)+'%'};
+  box.addEventListener('change',e=>{saved[e.target.id]=e.target.checked;try{localStorage.setItem('ss-ck',JSON.stringify(saved))}catch(err){}upd()});
+  upd();
+}
+</script>
+</body>
+</html>

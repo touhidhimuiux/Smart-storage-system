@@ -1,0 +1,22 @@
+# Keil MDK build output and user files
+MDK-ARM/*/
+*.uvguix.*
+*.uvoptx
+*.bak
+*.dep
+*.lst
+*.o
+*.d
+*.crf
+*.axf
+*.htm
+*.lnp
+*.map
+*.sct
+*.build_log.htm
+# Keep the .hex out of git (attach it to a GitHub Release instead)
+*.hex
+# CubeIDE
+Debug/
+Release/
+.settings/
