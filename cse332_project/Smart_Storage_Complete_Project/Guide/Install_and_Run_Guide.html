@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Storage: complete install and run guide</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b616c,#9aa3b0);--line:light-dark(#d9dde3,#2a3039);--soft:light-dark(#f3f5f8,#161b22);--acc:light-dark(#0a5cff,#5b93ff);--red:#d4231c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 "Segoe UI",Calibri,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 22px 60px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px}h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:3px solid var(--acc)}h3{font-size:17px;margin:22px 0 8px}
+.sub{color:var(--mute);margin:0 0 18px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:14.5px}th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}th{background:var(--soft)}
+td:first-child{font-weight:600}
+code{font:600 .92em Consolas,Menlo,monospace;background:var(--soft);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--soft);padding:12px;border-radius:6px;overflow-x:auto;font:13.5px/1.5 Consolas,Menlo,monospace}
+.warn{border-left:5px solid var(--red);background:var(--soft);padding:9px 14px;margin:12px 0}
+.tip{border-left:5px solid var(--acc);background:var(--soft);padding:9px 14px;margin:12px 0}
+figure{margin:14px 0}img{max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}figcaption{color:var(--mute);font-size:13.5px}
+.toc{columns:2;font-size:14.5px}
+.scroll{overflow-x:auto}
+@media print{h2,h3,h2+p,h3+p{break-after:avoid}table,figure,.warn,.tip{break-inside:avoid}body{font-size:12.5px}main{padding:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body><main>
+
+<h1>Smart Storage Inventory Management System</h1>
+<p class="sub">Complete install and run guide · CSE331L · STM32F103C8T6 Blue Pill · STM32CubeMX + Keil µVision 5 + ST-LINK Utility</p>
+
+<div class="toc">
+<ol>
+<li>What's in the zip</li><li>What you need</li><li>Software installation</li><li>Check the installation</li><li>Jumper settings</li><li>Hardware assembly</li><li>Generate the project (CubeMX)</li><li>Set up Keil</li><li>Build and flash</li><li>Test each part</li><li>Run the full system</li><li>Requirements → implementation</li><li>Final test cases</li><li>Troubleshooting</li><li>Checklist</li>
+</ol>
+</div>
+
+<h2>1. What's in the zip</h2>
+<table>
+<tr><th>Folder / file</th><th>What it is</th><th>Use it in step</th></tr>
+<tr><td><code>Smart_Storage/</code></td><td><b>The ready project.</b> <code>Smart_Storage.ioc</code> (all CubeMX settings already done) + all source code in <code>Core/Src</code> and <code>Core/Inc</code></td><td>7, 8, 9</td></tr>
+<tr><td><code>Guide/</code></td><td>This guide (HTML + PDF), the visual guide with diagrams, your original project plan</td><td>All</td></tr>
+<tr><td><code>Images/</code></td><td>9 PNG diagrams: wiring, pinout, ST-Link, Keil, checklist…</td><td>6, report</td></tr>
+<tr><td><code>Firmware_for_GitHub/</code></td><td>The same code organised by module + <code>.gitignore</code></td><td>GitHub upload</td></tr>
+<tr><td><code>LINKS.md</code></td><td>Download links + GitHub reference repositories</td><td>3</td></tr>
+</table>
+<div class="warn"><b>Unzip to a short path with no spaces</b>, for example <code>D:\CSE331L\Smart_Storage</code>. Paths with spaces, Bangla letters or very long names cause CubeMX and Keil errors.</div>
+
+<h2>2. What you need</h2>
+<h3>2.1 Computer</h3>
+<table>
+<tr><th>Item</th><th>Requirement</th></tr>
+<tr><td>Operating system</td><td>Windows 10 or 11, 64-bit (Keil runs only on Windows)</td></tr>
+<tr><td>Rights</td><td>Administrator (to install drivers)</td></tr>
+<tr><td>Internet</td><td>Needed once: downloads + STM32F1 firmware package (~100 MB) + Keil pack</td></tr>
+<tr><td>Account</td><td>Free <b>myST</b> account on st.com (needed to download ST software and packages)</td></tr>
+<tr><td>Disk space</td><td>About 5 GB</td></tr>
+</table>
+<h3>2.2 Hardware</h3>
+<table>
+<tr><th>Component</th><th>Qty</th><th>Role</th></tr>
+<tr><td>STM32F103C8T6 Blue Pill</td><td>1</td><td>Main controller</td></tr>
+<tr><td>ST-LINK V2 programmer + 4 female-female wires</td><td>1</td><td>Programming / power during development</td></tr>
+<tr><td>DHT11</td><td>1</td><td>Temperature & humidity</td></tr>
+<tr><td>HC-SR04</td><td>1</td><td>Storage level</td></tr>
+<tr><td>FC-51 IR sensor</td><td>1</td><td>Object detection</td></tr>
+<tr><td>SG90 servo</td><td>1</td><td>Lid</td></tr>
+<tr><td>16×2 LCD with I2C backpack (PCF8574)</td><td>1</td><td>Display</td></tr>
+<tr><td>5V active buzzer module</td><td>1</td><td>Alerts</td></tr>
+<tr><td>Bidirectional I2C level shifter</td><td>1</td><td>3.3V ↔ 5V I2C</td></tr>
+<tr><td>Resistors 1 kΩ and 2 kΩ</td><td>1 each</td><td>HC-SR04 echo divider</td></tr>
+<tr><td>Regulated 5V supply (≥ 1 A)</td><td>1</td><td>Servo + 5V modules</td></tr>
+<tr><td>Breadboard + jumper wires</td><td>—</td><td>Assembly</td></tr>
+<tr><td>470–1000 µF capacitor (recommended)</td><td>1</td><td>Servo power smoothing</td></tr>
+</table>
+
+<h2>3. Software installation</h2>
+<table>
+<tr><th>Tool</th><th>Role</th><th>Key steps</th></tr>
+<tr><td>STM32CubeMX</td><td>Graphical pin configurator and HAL code generator</td><td>Install, log in, install the STM32F1 package, open <code>Smart_Storage.ioc</code>, generate the Keil project</td></tr>
+<tr><td>Keil µVision 5 (MDK-ARM)</td><td>IDE for writing, compiling and flashing firmware</td><td>Install, install the STM32F1xx_DFP pack, open the generated project, add the files, build</td></tr>
+<tr><td>ST-LINK Utility</td><td>Standalone flash programmer (alternative to Keil flash)</td><td>Connect, erase, program the .hex file, verify</td></tr>
+</table>
+
+<h3>3.1 Create a myST account</h3>
+<ol>
+<li>Go to <code>st.com</code> → click the person icon (top right) → <b>Create account</b>.</li>
+<li>Confirm the e-mail. You'll use this login in steps 3.2 and 3.4.</li>
+</ol>
+
+<h3>3.2 Install STM32CubeMX</h3>
+<table>
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Open <code>https://www.st.com/en/development-tools/stm32cubemx.html</code> → <b>Get Software</b> → pick the <b>Windows</b> version → accept the licence → log in → the zip downloads.</td></tr>
+<tr><td>2</td><td>Unzip → run <code>SetupSTM32CubeMX-x.x.x-Win.exe</code> as administrator → Next → accept → keep the default folder → Install.</td></tr>
+<tr><td>3</td><td>Open STM32CubeMX. If it asks for Java, install it (recent versions include their own Java, so normally it won't ask).</td></tr>
+<tr><td>4</td><td><b>Help → myST → Login</b> with your myST account (needed for package downloads).</td></tr>
+<tr><td>5</td><td><b>Help → Manage embedded software packages</b> → <b>STM32F1</b> tab → tick the newest <b>STM32Cube MCU Package for STM32F1</b> → <b>Install</b>. Wait until it shows a green box.</td></tr>
+</table>
+
+<h3>3.3 Install Keil µVision 5 (MDK-ARM)</h3>
+<table>
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Open <code>https://www.keil.com/demo/eval/arm.html</code> → fill in the form (name, university, e-mail) → <b>Submit</b> → download <code>MDK5xx.EXE</code>.</td></tr>
+<tr><td>2</td><td>Run it as administrator → Next → accept → keep <code>C:\Keil_v5</code> → fill in name/e-mail → Install. If Windows asks to install <b>ULINK / ST-Link drivers</b>, click <b>Install</b>.</td></tr>
+<tr><td>3</td><td><b>Pack Installer</b> opens by itself (or click its icon in the Keil toolbar). Wait for “Update packs” at the bottom to finish.</td></tr>
+<tr><td>4</td><td>Left panel → Devices → search <code>STM32F103C8</code> → right panel → <b>Keil::STM32F1xx_DFP</b> → <b>Install</b>. Also check that <b>ARM::CMSIS</b> shows “Up to date”.</td></tr>
+<tr><td>5</td><td>Licence: without one, Keil runs as <b>MDK-Lite</b> (programs up to 32 KB; this project fits). For no limit, activate the free non-commercial <b>MDK Community</b> licence: <b>File → License Management</b>, using the instructions at <code>keil.arm.com/mdk-community</code>.</td></tr>
+</table>
+
+<h3>3.4 Install ST-LINK Utility (and driver)</h3>
+<table>
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Open <code>https://www.st.com/en/development-tools/stsw-link004.html</code> → <b>Get Software</b> → log in → download.</td></tr>
+<tr><td>2</td><td>Unzip → run <code>setup.exe</code> as administrator → Next → Install. Say <b>Yes / Install</b> to the ST-Link USB driver window.</td></tr>
+<tr><td>3</td><td>ST now recommends <i>STM32CubeProgrammer</i> instead, but ST-LINK Utility still works for the Blue Pill and matches your course.</td></tr>
+</table>
+
+<h2>4. Check the installation</h2>
+<table>
+<tr><th>Check</th><th>How</th><th>Expected</th></tr>
+<tr><td>ST-Link driver</td><td>Plug in the ST-Link V2 → Device Manager</td><td><b>Universal Serial Bus devices → STM32 STLink</b>, no yellow warning. If there's a warning: install <code>STSW-LINK009</code> from st.com</td></tr>
+<tr><td>ST-Link firmware</td><td>ST-LINK Utility → <b>ST-LINK → Firmware update</b> → Device Connect</td><td>Shows the version. Click <b>Upgrade</b> if offered (fixes many connection errors)</td></tr>
+<tr><td>CubeMX package</td><td>CubeMX → Help → Manage embedded software packages → STM32F1</td><td>Green box next to an installed version</td></tr>
+<tr><td>Keil pack</td><td>Keil → Pack Installer → search STM32F103C8</td><td>STM32F1xx_DFP = “Up to date”</td></tr>
+</table>
+
+<h2>5. Jumper settings</h2>
+<table>
+<tr><th>Mode</th><th>BOOT0</th><th>BOOT1</th><th>When</th></tr>
+<tr><td>Read Mode (Run)</td><td>0</td><td>0</td><td><b>Normal use and normal ST-LINK flashing.</b> The program runs from flash after reset</td></tr>
+<tr><td>Write Mode (Program)</td><td>1</td><td>0</td><td>Only when the ST-LINK cannot connect (locked chip, or SWD disabled). Set to 1 → press reset → flash → back to 0</td></tr>
+</table>
+<div class="tip">After flashing, the yellow BOOT0 jumper must be back on <b>0</b>, or the program won't start after a reset.</div>
+
+<h2>6. Hardware assembly</h2>
+<h3>6.1 Pin mapping</h3>
+<table>
+<tr><th>Component</th><th>Component pin</th><th>Connect to</th></tr>
+<tr><td>ST-LINK V2</td><td>SWDIO / SWCLK / GND / 3.3V</td><td>Blue Pill DIO / CLK / GND / 3.3 (4-pin header at the end of the board)</td></tr>
+<tr><td>DHT11</td><td>VCC / DATA / GND</td><td>3.3V / <b>PA0</b> / GND (bare sensor: 10 kΩ DATA→3.3V)</td></tr>
+<tr><td>HC-SR04</td><td>VCC / TRIG / ECHO / GND</td><td>5V rail / <b>PA1</b> / ECHO→1 kΩ→<b>PA2</b>, PA2→2 kΩ→GND / GND</td></tr>
+<tr><td>FC-51</td><td>VCC / OUT / GND</td><td>3.3V / <b>PA3</b> / GND</td></tr>
+<tr><td>SG90</td><td>Orange / Red / Brown</td><td><b>PA6</b> / external 5V rail / GND</td></tr>
+<tr><td>Level shifter</td><td>LV / HV / GND</td><td>3.3V / 5V rail / GND</td></tr>
+<tr><td>LCD I2C</td><td>VCC / GND / SDA / SCL</td><td>5V rail / GND / HV side → LV side → <b>PB7</b> / HV side → LV side → <b>PB6</b></td></tr>
+<tr><td>Buzzer</td><td>VCC / GND / IN</td><td>5V rail / GND / <b>PB0</b></td></tr>
+<tr><td>5V supply</td><td>+ / −</td><td>Breadboard + rail / − rail; also Blue Pill GND → − rail</td></tr>
+</table>
+<figure><img src="../Images/02_wiring_diagram.png" alt="Wiring diagram"><figcaption>Figure 1: Complete wiring. Blue = 3.3V signals, amber = servo PWM, green = I2C, red = 5V.</figcaption></figure>
+<figure><img src="../Images/03_stlink_to_bluepill.png" alt="ST-Link wiring" style="max-width:520px"><figcaption>Figure 2: ST-LINK V2 to Blue Pill (read the labels; the pin order differs between dongles).</figcaption></figure>
+<h3>6.2 Electrical rules</h3>
+<table>
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>HC-SR04 ECHO only through the 1k/2k divider</td><td>ECHO is 5V; PA2 is not 5V tolerant. Measure ≈3.3V at PA2</td></tr>
+<tr><td>Servo red wire on the external 5V, never the Blue Pill</td><td>The servo's start current resets the board</td></tr>
+<tr><td>All GNDs joined (supply, Blue Pill, ST-Link, every module)</td><td>Otherwise random readings and servo jitter</td></tr>
+<tr><td>During development, power the Blue Pill from the ST-LINK 3.3V only</td><td>Don't also feed its 5V pin, so two sources don't fight</td></tr>
+<tr><td>Connect sensors one at a time (section 10)</td><td>Easy to find which part has a problem</td></tr>
+</table>
+
+<h2>7. Generate the project with STM32CubeMX</h2>
+<p>All settings are already saved in <code>Smart_Storage.ioc</code>. You only check and generate.</p>
+<table>
+<tr><th>Step</th><th>Action</th><th>Result</th></tr>
+<tr><td>1</td><td>Double-click <code>Smart_Storage\Smart_Storage.ioc</code> (or CubeMX → File → Load Project)</td><td>The chip appears with pins coloured (Figure 3)</td></tr>
+<tr><td>2</td><td>If asked <b>“Migrate”</b> to a newer version → <b>Migrate</b>. If asked to download a firmware package → <b>Yes</b></td><td>Project is updated to your CubeMX version</td></tr>
+<tr><td>3</td><td>Check: Pinout view matches Figure 3; Clock Configuration shows HCLK 72 MHz; System Core → SYS → Debug = Serial Wire</td><td>All correct</td></tr>
+<tr><td>4</td><td>Project Manager tab → Toolchain/IDE = <b>MDK-ARM</b>, Min Version <b>V5</b> (or V5.27+). Leave the Project Location as the folder the .ioc is in</td><td>—</td></tr>
+<tr><td>5</td><td>Click <b>GENERATE CODE</b></td><td>New folders appear: <code>Drivers</code>, <code>MDK-ARM</code>, and generated files in <code>Core</code></td></tr>
+<tr><td>6</td><td>Click <b>Open Project</b></td><td>Keil opens <code>MDK-ARM\Smart_Storage.uvprojx</code></td></tr>
+</table>
+<figure><img src="../Images/04_cubemx_pinout.png" alt="CubeMX pinout" style="max-width:520px"><figcaption>Figure 3: Pinout you should see in CubeMX.</figcaption></figure>
+<div class="tip"><b>Your code is safe.</b> <code>main.c</code> is already in <code>Core\Src</code>. CubeMX keeps everything between <code>USER CODE BEGIN</code> and <code>USER CODE END</code> and writes only the setup code around it. The other 10 <code>.c</code> files and 11 <code>.h</code> files are not touched.</div>
+<h3>7.1 If the .ioc won't open (fallback)</h3>
+<p>Create the project by hand: File → New Project → <code>STM32F103C8Tx</code>, then set:</p>
+<table>
+<tr><th>Section</th><th>Setting</th></tr>
+<tr><td>SYS</td><td>Debug = Serial Wire</td></tr>
+<tr><td>RCC</td><td>HSE = Crystal/Ceramic Resonator</td></tr>
+<tr><td>Clock Configuration</td><td>HCLK = 72 MHz (Enter → OK)</td></tr>
+<tr><td>I2C1</td><td>I2C, Standard mode 100 kHz</td></tr>
+<tr><td>TIM3</td><td>Internal Clock; CH1 = PWM Generation CH1; Prescaler 71; Period 19999; Pulse 1500; auto-reload preload Enable</td></tr>
+<tr><td>GPIO</td><td>PA0, PA1, PB0, PC13 = Output; PA2, PA3 = Input; PA0 Open Drain; PA2 Pull-down; PA3 Pull-up</td></tr>
+<tr><td>Project Manager</td><td>Name <code>Smart_Storage</code>, location = the folder that holds <code>Smart_Storage</code> (so it uses the same <code>Core</code> folder), MDK-ARM V5 → Generate</td></tr>
+</table>
+<p>If you saved it somewhere else, copy all files from the zip's <code>Smart_Storage\Core\Src</code> and <code>Core\Inc</code> into the new project's <code>Core\Src</code> and <code>Core\Inc</code> (replace <code>main.c</code>).</p>
+
+<h2>8. Set up Keil µVision</h2>
+<table>
+<tr><th>Step</th><th>Where</th><th>Action</th></tr>
+<tr><td>1</td><td>Project window (left)</td><td>Right-click the group <b>Application/User/Core</b> → <b>Add Existing Files to Group 'Application/User/Core'…</b></td></tr>
+<tr><td>2</td><td>File dialog</td><td>Go to <code>..\Core\Src</code> → hold <b>Ctrl</b> and click these 10 files → <b>Add</b> → <b>Close</b>:<br><code>buzzer.c delay_us.c dht11.c hcsr04.c hw_tests.c inventory.c ir_sensor.c lcd.c servo.c system_control.c</code><br>(main.c is already in the group. Don't add it twice, and don't add .h files.)</td></tr>
+<tr><td>3</td><td>Magic wand → <b>Target</b></td><td>ARM Compiler: <b>Use default compiler version 6</b> · tick <b>Use MicroLIB</b></td></tr>
+<tr><td>4</td><td>Magic wand → <b>Output</b></td><td>Tick <b>Create HEX File</b></td></tr>
+<tr><td>5</td><td>Magic wand → <b>C/C++ (AC6)</b></td><td>Language C: <b>c99</b> (or gnu11) · Optimization: <b>-O1</b>. Include Paths already contains <code>../Core/Inc</code></td></tr>
+<tr><td>6</td><td>Magic wand → <b>Debug</b></td><td>Right side: <b>Use: ST-Link Debugger</b> → <b>Settings</b> → Port: <b>SW</b>, Max Clock 1.8 MHz → Connect: <b>Normal</b> (or “under Reset” if it won't connect)</td></tr>
+<tr><td>7</td><td>Settings → <b>Flash Download</b></td><td>Tick <b>Erase Sectors</b>, <b>Program</b>, <b>Verify</b>, <b>Reset and Run</b>. The list should show <i>STM32F10x Med-density Flash</i> (if empty: Add → select it)</td></tr>
+<tr><td>8</td><td>Magic wand → <b>Utilities</b></td><td>Tick <b>Use Debug Driver</b> → OK</td></tr>
+</table>
+<figure><img src="../Images/06_keil_window.png" alt="Keil window"><figcaption>Figure 4: Keil window: Build (F7), Download (F8), Options (magic wand) and the Application/User/Core group.</figcaption></figure>
+<div class="warn">If your Keil only has <b>Compiler version 5</b> (very old install): in C/C++ tick <b>C99 Mode</b>. Better: update Keil to a recent MDK 5.3x/5.4x.</div>
+
+<h2>9. Build and flash</h2>
+<h3>9.1 Choose what to run</h3>
+<p>Open <code>main.c</code> and find this line (near the top):</p>
+<pre>#define APP_MODE  APP_MODE_FULL_SYSTEM</pre>
+<p>For the first time, change it to <code>APP_MODE_TEST_I2C_SCAN</code> (see section 10).</p>
+<h3>9.2 Build in Keil</h3>
+<table>
+<tr><th>Step</th><th>Action</th><th>Expected</th></tr>
+<tr><td>1</td><td>Press <b>F7</b> (Build)</td><td>Build Output ends with <code>0 Error(s)</code> and <code>creating hex file...</code></td></tr>
+<tr><td>2</td><td>Find the file</td><td><code>MDK-ARM\Smart_Storage\Smart_Storage.hex</code></td></tr>
+</table>
+<h3>9.3 Flash, method A: Keil (fastest)</h3>
+<table>
+<tr><th>Step</th><th>Action</th><th>Expected</th></tr>
+<tr><td>1</td><td>ST-LINK connected, BOOT0 = 0</td><td>Red power LED on the Blue Pill</td></tr>
+<tr><td>2</td><td>Press <b>F8</b> (Download)</td><td><code>Erase Done. Programming Done. Verify OK. Application running ...</code></td></tr>
+</table>
+<h3>9.4 Flash, method B: ST-LINK Utility</h3>
+<table>
+<tr><th>Tool</th><th>Role</th><th>Key steps</th></tr>
+<tr><td>ST-LINK Utility</td><td>Standalone flash programmer (alternative to Keil flash)</td><td>Connect, erase, program the .hex file, verify</td></tr>
+</table>
+<table>
+<tr><th>Step</th><th>Menu</th><th>Expected</th></tr>
+<tr><td>1</td><td><b>Target → Connect</b></td><td>Log: <code>Device ID: 0x410</code>, flash 64 KB (or 128 KB)</td></tr>
+<tr><td>2</td><td><b>Target → Erase Chip</b></td><td><code>Flash memory erased</code></td></tr>
+<tr><td>3</td><td><b>File → Open file…</b> → <code>MDK-ARM\Smart_Storage\Smart_Storage.hex</code></td><td>The file's contents are shown</td></tr>
+<tr><td>4</td><td><b>Target → Program &amp; Verify</b> (Ctrl+P) → tick “Reset after programming” → <b>Start</b></td><td><code>Verification...OK</code></td></tr>
+<tr><td>5</td><td><b>Target → Disconnect</b> (so Keil can use the ST-LINK again)</td><td>Board runs the program</td></tr>
+</table>
+<figure><img src="../Images/07_stlink_utility.png" alt="ST-Link Utility" style="max-width:520px"><figcaption>Figure 5: A good ST-LINK Utility connection.</figcaption></figure>
+
+<h2>10. Test each part (one at a time)</h2>
+<p>For each row: connect only that part → set <code>APP_MODE</code> in <code>main.c</code> → F7 → F8. The green LED (PC13) blinks in every test, so you can see the program is running.</p>
+<table>
+<tr><th>#</th><th>Connect</th><th>APP_MODE</th><th>Pass when</th><th>If not</th></tr>
+<tr><td>1</td><td>LCD + level shifter</td><td><code>APP_MODE_TEST_I2C_SCAN</code></td><td>LCD: <code>I2C ADDR: 0x27</code> (or 0x3F). Fast LED blink</td><td>Slow blink = not found: check SDA/SCL, 5V, GND, shifter LV/HV</td></tr>
+<tr><td>2</td><td>—</td><td><code>APP_MODE_TEST_LCD</code></td><td>“SMART STORAGE” + counter</td><td>Lit but blank → turn the contrast screw on the backpack</td></tr>
+<tr><td>3</td><td>Buzzer → PB0</td><td><code>APP_MODE_TEST_BUZZER</code></td><td>Beep every ~1.3 s</td><td>Beeps the opposite way → <code>BUZZER_ACTIVE_HIGH 0</code></td></tr>
+<tr><td>4</td><td>DHT11 → PA0</td><td><code>APP_MODE_TEST_DHT11</code></td><td><code>TEMP: 28 C / HUM: 65%</code></td><td>NO RESPONSE → wiring / pull-up. CHECKSUM → loose wire</td></tr>
+<tr><td>5</td><td>HC-SR04 → PA1, PA2 (divider)</td><td><code>APP_MODE_TEST_ULTRASONIC</code></td><td><code>DIST: 23.4 cm</code></td><td>NO ECHO → 5V/GND/divider. ECHO HIGH → ECHO wired wrong</td></tr>
+<tr><td>6</td><td>FC-51 → PA3</td><td><code>APP_MODE_TEST_IR</code></td><td>DETECTED / CLEAR; LED follows</td><td>Always detected → turn the pot</td></tr>
+<tr><td>7</td><td>Servo → PA6 + external 5V</td><td><code>APP_MODE_TEST_SERVO</code></td><td>Moves 0° ↔ 90° every 2 s</td><td>Board resets → servo must use the external 5V + shared GND</td></tr>
+</table>
+<h3>10.1 Calibration (edit <code>Core\Inc\app_config.h</code>)</h3>
+<table>
+<tr><th>Setting</th><th>How to get it</th><th>Default</th></tr>
+<tr><td><code>LCD_I2C_ADDR</code></td><td>From test 1</td><td>0x27</td></tr>
+<tr><td><code>STORAGE_EMPTY_MM</code></td><td>Test 5 with the box empty: distance in mm (30.0 cm → 300)</td><td>300</td></tr>
+<tr><td><code>STORAGE_FULL_MM</code></td><td>Test 5 with the box full (keep ≥ 30 mm)</td><td>50</td></tr>
+<tr><td><code>LID_OPEN_ANGLE</code> / <code>LID_CLOSED_ANGLE</code></td><td>Test 7: adjust until the lid opens and closes without buzzing</td><td>90 / 0</td></tr>
+<tr><td><code>TEMP_LIMIT_C</code> / <code>HUM_LIMIT_PCT</code></td><td>Your choice</td><td>35 / 80</td></tr>
+<tr><td><code>LEVEL_FULL_PCT</code> / <code>LEVEL_LOW_PCT</code></td><td>Your choice</td><td>70 / 30</td></tr>
+</table>
+
+<h2>11. Run the full system</h2>
+<p>Set <code>#define APP_MODE APP_MODE_FULL_SYSTEM</code> → F7 → F8. The LCD rotates through 4 screens every 3 s:</p>
+<table>
+<tr><th>Screen</th><th>Line 1</th><th>Line 2</th></tr>
+<tr><td>1 Environment</td><td><code>T:28C  H:65%</code></td><td><code>ENV: NORMAL</code> / <code>WARNING</code></td></tr>
+<tr><td>2 Inventory</td><td><code>STOCK LEVEL: 45%</code></td><td><code>STATUS: MEDIUM</code></td></tr>
+<tr><td>3 Object</td><td><code>OBJECT SENSOR</code></td><td><code>STATUS: DETECTED</code></td></tr>
+<tr><td>4 System</td><td><code>SERVO: CLOSED</code></td><td><code>ALERT: NORMAL</code> / <code>LOW STOCK</code>…</td></tr>
+</table>
+<table>
+<tr><th>Beep</th><th>Meaning</th></tr>
+<tr><td>3 short at power on</td><td>System started</td></tr>
+<tr><td>3 fast</td><td>Temperature or humidity above the limit</td></tr>
+<tr><td>1 long (every 5 s)</td><td>Stock LOW</td></tr>
+<tr><td>2 medium</td><td>Sensor error</td></tr>
+<tr><td>1 chirp</td><td>Lid opened for an object</td></tr>
+</table>
+
+<h2>12. Requirements → implementation</h2>
+<p>Every objective from the project plan, where it's done in code, and how it's tested.</p>
+<table>
+<tr><th>Requirement (project plan)</th><th>Implemented in</th><th>Verified by</th></tr>
+<tr><td>Monitor temperature and humidity</td><td><code>dht11.c</code>, <code>task_dht()</code> in <code>system_control.c</code> (every 2 s)</td><td>Test 4, screen 1</td></tr>
+<tr><td>Estimate the remaining storage level</td><td><code>hcsr04.c</code> (median of 3), <code>inventory.c</code>: % = (Empty − Measured)/(Empty − Full)×100, clamped 0–100</td><td>Test 5, screen 2</td></tr>
+<tr><td>Show FULL / MEDIUM / LOW</td><td><code>inventory.c</code> thresholds 70 % / 30 % with 3 % hysteresis</td><td>Final cases: empty / half / full</td></tr>
+<tr><td>Detect objects</td><td><code>ir_sensor.c</code> with 40 ms debounce</td><td>Test 6, screen 3</td></tr>
+<tr><td>Automatic lid control</td><td><code>servo.c</code> (TIM3 50 Hz PWM), <code>task_lid()</code>: open on detection, close 3 s after</td><td>Test 7, final case “object at entrance”</td></tr>
+<tr><td>Real-time LCD display</td><td><code>lcd.c</code> (I2C PCF8574), <code>task_lcd()</code>: 4 screens</td><td>Tests 1–2, section 11</td></tr>
+<tr><td>Low-inventory and environment alerts</td><td><code>buzzer.c</code> patterns, <code>task_alert()</code></td><td>Final cases: low stock, high temperature</td></tr>
+<tr><td>Sensor error handling</td><td>Failure counters → <code>ALERT_SENSOR_ERROR</code>, “ERR” on the LCD</td><td>Final case “sensor removed”</td></tr>
+<tr><td>Microsecond timing for DHT11 / HC-SR04</td><td><code>delay_us.c</code> (TIM4 at 1 MHz)</td><td>Tests 4–5 read correctly</td></tr>
+<tr><td>Modular firmware with STM32 HAL + Embedded C</td><td>One driver per device + <code>app_config.h</code></td><td>Builds with 0 errors</td></tr>
+</table>
+
+<h2>13. Final test cases (for your report)</h2>
+<table>
+<tr><th>Test case</th><th>Action</th><th>Expected</th><th>Pass?</th></tr>
+<tr><td>Power ON</td><td>Power the board</td><td>“SMART STORAGE / INITIALIZING...”, 3 short beeps</td><td></td></tr>
+<tr><td>Empty container</td><td>Empty the box</td><td>≈0 %, LOW, long beep every 5 s</td><td></td></tr>
+<tr><td>Partly filled</td><td>Fill halfway</td><td>≈50 %, MEDIUM</td><td></td></tr>
+<tr><td>Full container</td><td>Fill</td><td>≥70 %, FULL</td><td></td></tr>
+<tr><td>Object detected</td><td>Hand in front of FC-51</td><td>Screen 3 DETECTED</td><td></td></tr>
+<tr><td>Lid operation</td><td>Hand at entrance, then away</td><td>Opens + chirp, closes after 3 s</td><td></td></tr>
+<tr><td>High temperature</td><td>Set <code>TEMP_LIMIT_C</code> below room temperature, rebuild</td><td>3 fast beeps, ENV: WARNING</td><td></td></tr>
+<tr><td>High humidity</td><td>Breathe on the DHT11</td><td>3 fast beeps</td><td></td></tr>
+<tr><td>Sensor disconnected</td><td>Pull the DHT11 or HC-SR04 data wire</td><td>ERROR/ERR on LCD, 2 medium beeps</td><td></td></tr>
+</table>
+
+<h2>14. Troubleshooting</h2>
+<h3>14.1 Installation</h3>
+<table>
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>CubeMX can't download the package</td><td>Help → myST → Login first. Check internet/proxy. Or download “STM32CubeF1” from st.com and use <b>From Local…</b> in Manage embedded software packages</td></tr>
+<tr><td>CubeMX: “Java not found”</td><td>Install Java (Adoptium Temurin 17), then reinstall CubeMX</td></tr>
+<tr><td>Keil: device STM32F103C8 not listed</td><td>Pack Installer → install Keil::STM32F1xx_DFP</td></tr>
+<tr><td>ST-Link shows a yellow warning in Device Manager</td><td>Install STSW-LINK009 driver; try another USB port/cable</td></tr>
+</table>
+<h3>14.2 CubeMX / Keil build</h3>
+<table>
+<tr><th>Message</th><th>Fix</th></tr>
+<tr><td><code>cannot open source input file "dht11.h"</code></td><td>The .h file isn't in <code>Core\Inc</code>. Copy all 11 .h files there</td></tr>
+<tr><td><code>Undefined symbol System_Init</code> (or Test_..., DHT11_..., LCD_...)</td><td>The .c file wasn't added to the Application/User/Core group (section 8, step 2)</td></tr>
+<tr><td><code>Symbol main multiply defined</code></td><td>main.c is in the group twice. Remove one copy</td></tr>
+<tr><td><code>L6050U / L6047U: code size exceeds</code></td><td>Tick Use MicroLIB, Optimization -Oz, or activate the MDK Community licence</td></tr>
+<tr><td><code>HAL_TIM_MspPostInit</code> undeclared</td><td>TIM3 CH1 isn't set as PWM in CubeMX. Fix it and generate again</td></tr>
+<tr><td>Warnings in HAL files</td><td>Harmless; only errors matter</td></tr>
+</table>
+<h3>14.3 Flashing</h3>
+<table>
+<tr><th>Message</th><th>Fix</th></tr>
+<tr><td><code>No ST-LINK detected</code></td><td>Driver (section 4); close ST-LINK Utility (only one program can use the ST-LINK at a time)</td></tr>
+<tr><td><code>No target connected</code> / <code>Can not connect to target</code></td><td>Check the 4 SWD wires and 3.3V. Keil Debug Settings → Connect: <b>under Reset</b>; hold the reset button, click F8, release</td></tr>
+<tr><td>Worked once, now never connects</td><td>BOOT0 = 1 → reset → ST-LINK Utility: Connect → Erase Chip → BOOT0 = 0. Make sure SYS Debug = Serial Wire</td></tr>
+<tr><td><code>Flash Download failed - Cortex-M3</code></td><td>Flash Download tab: algorithm missing → Add “STM32F10x Med-density Flash”</td></tr>
+<tr><td>Clone chip (CS32F103/CKS32): “Could not verify ST device”</td><td>Use ST-LINK Utility to program the .hex instead of Keil F8</td></tr>
+<tr><td>Flashed OK but nothing happens</td><td>Press reset; BOOT0 = 0; Reset and Run ticked</td></tr>
+<tr><td>LED blinks very fast right after reset</td><td>Error_Handler: clock failed. Check the 8 MHz crystal/HSE setting</td></tr>
+</table>
+<h3>14.4 Hardware</h3>
+<table>
+<tr><th>Symptom</th><th>Fix</th></tr>
+<tr><td>LCD lit but blank / black boxes</td><td>Turn the contrast screw; check the address from test 1</td></tr>
+<tr><td>Distance jumps</td><td>Point the HC-SR04 straight down at a flat area, away from the walls</td></tr>
+<tr><td>DHT11 errors sometimes</td><td>Short wires; 10 kΩ pull-up on a bare sensor</td></tr>
+<tr><td>Servo jitters / board resets</td><td>External 5V ≥ 1 A, shared GND, capacitor across the servo power</td></tr>
+</table>
+
+<h2>15. Checklist</h2>
+<table>
+<tr><th>Software / place</th><th>Task</th><th>✓</th></tr>
+<tr><td>st.com</td><td>myST account created</td><td>☐</td></tr>
+<tr><td>STM32CubeMX</td><td>Installed, logged in, STM32F1 package installed</td><td>☐</td></tr>
+<tr><td>Keil µVision 5</td><td>Installed, STM32F1xx_DFP pack installed</td><td>☐</td></tr>
+<tr><td>ST-LINK Utility</td><td>Installed, driver OK, ST-LINK firmware updated</td><td>☐</td></tr>
+<tr><td>Breadboard</td><td>BOOT0 = 0, ST-LINK wired, 5V rail + common GND</td><td>☐</td></tr>
+<tr><td>STM32CubeMX</td><td>Opened <code>Smart_Storage.ioc</code> → GENERATE CODE → Open Project</td><td>☐</td></tr>
+<tr><td>Keil µVision 5</td><td>10 .c files added to Application/User/Core</td><td>☐</td></tr>
+<tr><td>Keil µVision 5</td><td>MicroLIB, Create HEX, ST-Link SW, Reset and Run</td><td>☐</td></tr>
+<tr><td>Keil µVision 5</td><td>F7 → 0 Error(s)</td><td>☐</td></tr>
+<tr><td>Keil / ST-LINK Utility</td><td>Program flashed, Verify OK</td><td>☐</td></tr>
+<tr><td>Tests 1–7</td><td>I2C scan, LCD, buzzer, DHT11, ultrasonic, IR, servo</td><td>☐</td></tr>
+<tr><td><code>app_config.h</code></td><td>LCD address, empty/full distances, lid angles set</td><td>☐</td></tr>
+<tr><td>Full system</td><td>All 4 screens, lid, alerts working</td><td>☐</td></tr>
+<tr><td>Report</td><td>Final test table filled in, wiring diagram, photos, video</td><td>☐</td></tr>
+<tr><td>GitHub</td><td><code>Firmware_for_GitHub</code> uploaded</td><td>☐</td></tr>
+</table>
+
+</main></body></html>
