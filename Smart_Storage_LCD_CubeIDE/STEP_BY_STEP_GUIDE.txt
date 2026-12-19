@@ -1,0 +1,256 @@
+SMART STORAGE INVENTORY MANAGEMENT SYSTEM  (LCD 16x2 I2C version)
+STM32F103C8T6 Blue Pill + STM32CubeIDE
+=========================================================
+
+FILES IN THIS FOLDER
+--------------------
+Core/Src/main.c        full program (all sensors, servo, buzzer, LCD, logic)
+Core/Src/lcd.c         16x2 LCD driver (PCF8574 I2C backpack, 4-bit mode)
+Core/Inc/lcd.h         LCD driver header
+Ready_HEX/Smart_Storage_LCD.hex    ready-made hex (180 degree servo)
+Images/Wiring_Pin_Chart.png        which wire goes where
+
+
+=========================================================
+PART 1 - MAKE THE PROJECT IN STM32CubeIDE
+=========================================================
+(Works the same in all recent CubeIDE versions. Menu names can be
+ slightly different, but the settings are the same.)
+
+STEP 1  New project
+  File -> New -> STM32 Project
+  MCU/MPU Selector -> Commercial Part Number: STM32F103C8T6
+  Select it -> Next
+  Project Name: Smart_Storage
+  Targeted Language: C,  Binary Type: Executable,  Project Type: STM32Cube
+  Finish  (if asked "Initialize all peripherals with default mode?" -> No)
+  The .ioc file opens (Pinout & Configuration).
+
+STEP 2  SYS  (do this first!)
+  System Core -> SYS
+    Debug: Serial Wire          -> PA13 = SWDIO, PA14 = SWCLK
+    Timebase Source: SysTick
+  Without Serial Wire the ST-LINK cannot program the board a second time.
+
+STEP 3  RCC
+  System Core -> RCC
+    High Speed Clock (HSE): Crystal/Ceramic Resonator
+
+STEP 4  Clock Configuration tab (72 MHz)
+  Input frequency: 8 MHz
+  PLL Source Mux: HSE
+  PLLMul: X 9
+  System Clock Mux: PLLCLK
+  HCLK: 72 MHz   (type 72 in HCLK and press Enter)
+  APB1 Prescaler: /2  (36 MHz)
+  APB2 Prescaler: /1  (72 MHz)
+
+STEP 5  GPIO pins (click the pin on the chip picture)
+  PA0  -> GPIO_Output
+  PA1  -> GPIO_Output
+  PA2  -> GPIO_Input
+  PA3  -> GPIO_Input
+  PB0  -> GPIO_Output
+  PC13 -> GPIO_Output
+  Then System Core -> GPIO, set:
+  PA0 : Output Open Drain, Output level High, Speed High   (DHT11)
+  PA1 : Output Push Pull,  Output level Low                (HC-SR04 TRIG)
+  PA2 : Input, Pull-down                                   (HC-SR04 ECHO)
+  PA3 : Input, Pull-up                                     (FC-51 OUT)
+  PB0 : Output Push Pull,  Output level Low                (Buzzer)
+  PC13: Output Push Pull,  Output level High               (LED off)
+  User Labels are optional (the code does not need them).
+
+STEP 6  I2C1 (LCD)
+  Connectivity -> I2C1
+    I2C: I2C
+    Speed Mode: Standard Mode, Clock Speed: 100000 Hz
+  PB6 becomes I2C1_SCL, PB7 becomes I2C1_SDA.
+
+STEP 7  TIM3 (servo PWM)
+  Timers -> TIM3
+    Clock Source: Internal Clock
+    Channel1: PWM Generation CH1      -> PA6
+  Parameter Settings:
+    Prescaler: 71
+    Counter Period: 19999
+    auto-reload preload: Enable
+    PWM mode 1, Pulse: 1500
+
+STEP 8  TIM4 (microsecond timer for DHT11 and HC-SR04)
+  Timers -> TIM4
+    Clock Source: Internal Clock
+  Parameter Settings:
+    Prescaler: 71
+    Counter Period: 65535
+
+STEP 9  Generate code
+  Press Ctrl+S -> "Do you want to generate Code?" -> Yes
+  (or Project -> Generate Code)
+
+STEP 10  Add the code files
+  Copy into the project folder (in Windows File Explorer):
+    lcd.h                       -> Smart_Storage/Core/Inc/
+    lcd.c                       -> Smart_Storage/Core/Src/
+    main.c                      -> Smart_Storage/Core/Src/  (REPLACE the old one)
+  In CubeIDE: right-click the project -> Refresh (F5).
+  You can also drag the files into Core/Inc and Core/Src in
+  Project Explorer and choose "Copy files".
+
+STEP 11  Turn on the HEX file
+  Right-click the project -> Properties
+  C/C++ Build -> Settings -> Tool Settings tab
+  MCU Post build outputs (or "MCU/MPU Post build outputs")
+    [x] Convert to Intel Hex file (-O ihex)
+  Apply and Close
+
+STEP 12  Build
+  Project -> Build Project (hammer icon, Ctrl+B)
+  Console must end with:  0 errors
+  and show: Smart_Storage.hex
+  HEX file is here:  Smart_Storage/Debug/Smart_Storage.hex
+
+IMPORTANT: after replacing main.c, do NOT change the .ioc and generate
+again. If you must, your code inside USER CODE blocks is kept, but the
+settings must stay the same as above.
+
+
+=========================================================
+PART 2 - WRITE THE HEX TO THE BOARD
+=========================================================
+Wiring for writing: ST-LINK SWDIO -> DIO, SWCLK -> CLK, GND -> GND
+                    (no 3.3V wire), 5V adapter plugged in, BOOT0 = 0.
+
+Way A - from CubeIDE
+  Run -> Run (green play button) -> STM32 C/C++ Application -> OK
+  CubeIDE builds and writes the program through the ST-LINK.
+
+Way B - ST-LINK Utility (or STM32CubeProgrammer)
+  Target -> Connect
+  Target -> Program & Verify -> choose Smart_Storage.hex -> Start
+  Log must say: Verification...OK
+
+Then remove the ST-LINK, keep the 5V adapter, press RESET.
+
+If CubeIDE says "Could not verify ST device" or cannot connect:
+  your Blue Pill may have a clone chip. Use Way B with the hex file.
+  If it still cannot connect: set BOOT0 = 1, connect, write, then
+  set BOOT0 back to 0 and press RESET.
+
+
+=========================================================
+PART 3 - WIRING (see Images/Wiring_Pin_Chart.png)
+=========================================================
+Power
+  5V USB adapter -> Blue Pill micro-USB
+  Blue Pill 5V   -> breadboard top + rail      (5V rail)
+  Blue Pill 3.3  -> breadboard bottom + rail   (3.3V rail)
+  Blue Pill G    -> both - rails               (GND)
+  If the breadboard rails have a gap in the middle, add jumpers across it.
+
+LCD 16x2 with I2C backpack (4 pins on the back: GND VCC SDA SCL)
+  GND -> GND rail
+  VCC -> 5V rail          (LCD needs 5V for a clear display)
+  SDA -> PB7
+  SCL -> PB6
+  No level shifter needed: PB6 and PB7 are 5V-tolerant pins.
+  Blue screw on the backpack = contrast. Turn it until text is clear.
+
+HC-SR04 ultrasonic
+  VCC  -> 5V rail
+  TRIG -> PA1
+  ECHO -> 1k resistor -> PA2
+          PA2 -> 1k -> 1k -> GND   (two 1k in SERIES = 2k)
+  GND  -> GND rail
+  Why: ECHO gives 5V. 5V x 2k / (1k + 2k) = 3.33V, safe for PA2.
+
+DHT11 (3-pin module, follow the printed labels)
+  + / VCC   -> 3.3V rail
+  S / DATA  -> PA0
+  - / GND   -> GND rail
+
+FC-51 IR sensor
+  VCC -> 3.3V rail
+  GND -> GND rail
+  OUT -> PA3
+
+SG90 servo
+  Orange (signal) -> PA6
+  Red             -> 5V rail
+  Brown           -> GND rail
+
+470 uF capacitor (near the servo)
+  Long leg (+)  -> 5V rail
+  Stripe (-)    -> GND rail
+
+Active buzzer
+  I/O (or +) -> PB0
+  VCC        -> 5V rail (only for 3-pin modules)
+  GND        -> GND rail
+
+ST-LINK V2
+  SWDIO -> DIO (PA13)
+  SWCLK -> CLK (PA14)
+  GND   -> GND
+  3.3V / 5V -> NOT connected
+
+Rule: one wire per pin. PA0 = DHT11 only. PA6 = servo only.
+
+
+=========================================================
+PART 4 - WHAT YOU WILL SEE
+=========================================================
+At power-up (self check, about 8 s)
+  1 short beep, servo opens to 90 deg and closes
+  LCD pages:  LCD OK ADDR 0x27 / SELF CHECK...
+              BUZZER: BEEP / SERVO: 0-90-0
+              DHT11: OK / T:28C  H:65%
+              HC-SR04: OK / DIST: 6.5 cm
+              FC-51 IR (A3) / STATUS: CLEAR
+              SELF CHECK: PASS / ALL PARTS OK
+  Result beeps: 1 long beep = all OK, N short beeps = N parts failed
+
+Main screens (each shown for 3 s, in a loop)
+  Screen 1:  STOCK LEVEL: 45%
+             STATUS: NORMAL            (LOW / NORMAL / FULL)
+  Screen 2:  T:28C  H:65%
+             LID: CLOSED               (or WARN: HIGH TEMP / HIGH HUM)
+  Screen 3:  DHT:OK US:OK              (ERR if a sensor fails)
+             IR: DETECTED              (or CLEAR)
+
+Actions
+  Hand near FC-51 -> short beep, lid opens to 90 deg
+  Hand goes away  -> lid closes after 2.5 s
+  LOW stock / temp >= 35 C / humidity >= 80 % -> 2 beeps every 5 s
+  Green LED (PC13): slow blink = OK, fast blink = LCD not found
+
+
+=========================================================
+PART 5 - SETTINGS (top of main.c, USER CODE PD)
+=========================================================
+  BOX_EMPTY_MM 100      sensor to empty floor (box 8x4 inch, 10 cm high)
+  BOX_FULL_MM  30       sensor to items when full
+  LEVEL_FULL_PCT 70, LEVEL_LOW_PCT 30
+  TEMP_LIMIT_C 35, HUM_LIMIT_PCT 80
+  SERVO_IS_360 0        0 = normal 180 deg SG90, 1 = 360 deg SG90
+  LID_OPEN_ANGLE 90, LID_CLOSE_DELAY_MS 2500
+  For a 360 servo also tune SERVO360_STOP_US / MS_PER_DEG / REVERSE.
+After a change: Ctrl+S -> Build -> write the new hex.
+
+
+=========================================================
+PART 6 - PROBLEMS
+=========================================================
+LCD light on, no text        -> turn the blue contrast screw slowly.
+LCD blank, LED blinks fast   -> SDA=PB7, SCL=PB6 (not swapped)? VCC on 5V?
+                                Address is found automatically (0x27/0x3F).
+LCD shows black boxes only   -> contrast screw, or press RESET once.
+LED blinks very fast at start -> clock or I2C setup error (Error_Handler).
+                                Check the crystal settings (STEP 3-4).
+DHT11 FAIL / T:--C            -> DATA on PA0, + to 3.3V, follow labels.
+SR04 FAIL / NO ECHO           -> VCC on 5V, TRIG PA1, ECHO through 1k to PA2.
+Servo does not move           -> orange on PA6, red on 5V, 470 uF fitted.
+Servo spins in circles        -> it is a 360 servo: set SERVO_IS_360 1.
+Lid never opens               -> FC-51 green LED must light with a hand;
+                                turn its blue screw.
+FC-51 / DHT11 no power LED    -> 3.3V rail not fed, or rail gap.
